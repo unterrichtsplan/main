@@ -1510,6 +1510,7 @@ var INFO = [
   { titel:'Material anlegen', eintraege:[
     ['Einzelnes Material', '„+“ am Unterrichtsvorhaben oder oben „+ Material“. Arten: Material (PDF, Word, Bild, HTML, Link …), Tafelbild (am iPad öffnet sich die Kamera), Lösung, Klassenarbeit/Test/Klausur, Buchaufgabe (nur Text, z. B. „S. 112 Nr. 4“). Im Dialog: Enter speichert, Entf löscht.'],
     ['Ganzer Ordner', 'Oben „+ Material“ → „Ordner oder mehrere Dateien“ (auch ZIP). Fach und Jahrgang aus Ordnernamen wie „2526 M 6“, Reihe = Ordner, Nummer im Dateinamen = Vorhaben. Aus „P9 Stromkreis - 3 Blitz-Check.pdf“ wird Vorhaben 3, Titel „Blitz-Check“. Im Fenster lässt sich jede Datei einem Vorhaben zuordnen.'],
+    ['Import-Paket (ZIP mit import.json)', 'Wie einen Ordner hochladen, auf die Seite ziehen oder mit Strg+V einfügen. Ergänzt Reihen und Vorhaben mit gleichem Titel, überschreibt nichts. Vorher zeigt die Vorschau, was neu ist.'],
     ['Einfügen mit Strg+V', 'Dateien aus dem Explorer oder Screenshots kopieren und einfügen: Maus über einem Vorhaben → direkt dorthin, sonst Fenster zum Zuordnen. Text wird zur Notiz, über der Planung zur Planung. In einem offenen Dialog füllt Strg+V das Datei-Feld.'],
     ['Ändern, ersetzen, kopieren', 'Im Bearbeiten-Modus öffnet Antippen das Material, der Stift daneben die Einstellungen. Neue Datei mit gleichem Namen ersetzt die alte (Titel, Sichtbarkeit bleiben). Ort ändern + „Als Kopie dort anlegen“ kopiert in eine andere Reihe – ohne die Datei doppelt zu speichern.'],
     ['Ordnen', 'Im Bearbeiten-Modus Vorhaben am Griff ⠿ ziehen, Material am Chip ziehen (iPad: kurz halten) – auch in ein anderes Vorhaben oder zwischen Unterrichts- und Lehrkraft-Material. „+ Tag“ fügt einen Trenner für Vorhaben über mehrere Tage ein. Strg + Klick markiert mehrere Materialien zum gemeinsamen Ein-/Ausblenden, Verschieben oder Löschen.'],
@@ -3450,10 +3451,18 @@ function openSyncPicker(fixed){
       } });
   }).catch(fail);
 }
-/* Prüfsummen bilden, dann Vorschau zeigen */
+/* Paket mit import.json → Import (Ergänzen), sonst Sammel-Upload */
 function openSync(list, opt){
-  opt = opt || {};
   if(!list.length){ toast('Keine passenden Dateien gefunden.'); return; }
+  istImportPaket(list).then(function(ja){
+    if(!ja) return openSyncDateien(list, opt);
+    busy('Lese Dateien …');
+    return collectImport(list).then(function(imp){ busy(false); return importDialog(imp, { springen:true }); });
+  }).catch(fail);
+}
+/* Prüfsummen bilden, dann Vorschau zeigen */
+function openSyncDateien(list, opt){
+  opt = opt || {};
   var chain = Promise.resolve(), i = 0;
   list.forEach(function(it){
     chain = chain.then(function(){ busy('Prüfe Dateien … ' + (++i) + ' / ' + list.length); return it.file.arrayBuffer(); }).then(function(buf){
@@ -3905,17 +3914,20 @@ function readZip(u8){
   })).then(function(list){ var m = {}; list.forEach(function(x){ m[x[0]] = x[1]; }); return m; });
 }
 function baseName(n){ return String(n).split('/').pop().normalize('NFC'); }
+var IMPORT_RE = /(^|\/)import\.json$/i;
+/* Dateien (File oder { path, file }) einlesen; ZIPs werden entpackt */
 function collectImport(files){
   var store = {}, chain = Promise.resolve();
-  Array.prototype.forEach.call(files, function(f){
+  Array.prototype.forEach.call(files, function(x){
+    var f = x.file || x, name = String(x.path || f.relPath || f.webkitRelativePath || f.name).normalize('NFC');
     chain = chain.then(function(){ return f.arrayBuffer(); }).then(function(buf){
       var u8 = new Uint8Array(buf);
-      if(/\.zip$/i.test(f.name)) return readZip(u8).then(function(m){ Object.keys(m).forEach(function(k){ store[k.normalize('NFC')] = m[k]; }); });
-      store[f.name.normalize('NFC')] = u8;
+      if(/\.zip$/i.test(name)) return readZip(u8).then(function(m){ Object.keys(m).forEach(function(k){ store[k.normalize('NFC')] = m[k]; }); });
+      store[name] = u8;
     });
   });
   return chain.then(function(){
-    var planKey = Object.keys(store).filter(function(k){ return /(^|\/)import\.json$/i.test(k); }).sort(function(a, b){ return a.length - b.length; })[0];
+    var planKey = Object.keys(store).filter(function(k){ return IMPORT_RE.test(k); }).sort(function(a, b){ return a.length - b.length; })[0];
     if(!planKey) throw new Error('Keine import.json gefunden.');
     var plan = JSON.parse(TD.decode(store[planKey])), root = planKey.replace(/import\.json$/i, '');
     function get(ref){
@@ -3947,20 +3959,47 @@ function planHasPruefung(entries){
   return entries.some(function(en){ return (en.reihen || []).some(function(r){ return (r.vorhaben || []).some(function(v){
     return (v.materialien || []).some(function(m){ return m.typ === 'pruefung'; }); }); }); });
 }
+/* Bestehende Reihe, die ein Import ergänzen würde (gleiche Regeln wie runImport) */
+function importVorhanden(en, ri){
+  var fn = String(en.fach || 'Fach').trim().toLowerCase(), jn = String(en.jahrgang || '').trim().toUpperCase();
+  var f = ((data && data.faecher) || []).filter(function(x){ return x.name.toLowerCase() === fn || (en.fachId && x.id === en.fachId); })[0];
+  var j = f && f.jahrgaenge.filter(function(x){ return x.name.toUpperCase() === jn; })[0];
+  return (j && j.reihen.filter(function(x){ return x.titel.toLowerCase() === String(ri.titel).toLowerCase(); })[0]) || null;
+}
+function importReiheInfo(en, ri){
+  var r = importVorhanden(en, ri);
+  if(!r) return 'neu';
+  var nNeu = (ri.vorhaben || []).filter(function(vi){ return !r.vorhaben.some(function(v){ return v.titel.toLowerCase() === String(vi.titel).toLowerCase(); }); }).length;
+  return 'ergänzt' + (nNeu ? ', ' + nNeu + ' neue' + (nNeu === 1 ? 's' : '') + ' Vorhaben' : '');
+}
 function startImport(){
   var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true;
   inp.onchange = function(){
     if(!inp.files.length) return;
     busy('Lese Dateien …');
-    collectImport(inp.files).then(function(imp){
-      busy(false);
+    collectImport(inp.files).then(function(imp){ busy(false); return importDialog(imp); }).catch(fail);
+  };
+  inp.click();
+}
+/* Import-Eingang: Sammel-Upload, Ziehen und Strg+V erkennen ein Paket mit import.json */
+function istImportPaket(list){
+  if(list.some(function(it){ return IMPORT_RE.test(it.path); })) return Promise.resolve(true);
+  var zips = list.filter(function(it){ return /\.zip$/i.test(it.path); });
+  if(!zips.length) return Promise.resolve(false);
+  return Promise.all(zips.map(function(it){
+    return it.file.arrayBuffer().then(function(b){ return readZip(new Uint8Array(b)); }).then(function(m){ return Object.keys(m).some(function(k){ return IMPORT_RE.test(k); }); }, function(){ return false; });
+  })).then(function(a){ return a.some(Boolean); });
+}
+function importDialog(imp, opt){
+  opt = opt || {};
+  return Promise.resolve().then(function(){
       var entries = planEntries(imp.plan), nR = 0, nV = 0, files = [], missing = [];
       entries.forEach(function(en){ (en.reihen || []).forEach(function(r){ nR++;
         var tb = importTitelbild(r); if(tb){ (imp.get(tb) ? files : missing).push(tb); }
         if(r.titelseite && r.titelseite.datei) (imp.get(r.titelseite.datei) ? files : missing).push(r.titelseite.datei);
         if(r.uebersicht) ['sus', 'lk'].forEach(function(k){ var x = r.uebersicht[k]; if(x) (imp.get(x) ? files : missing).push(x); });
         (r.vorhaben || []).forEach(function(v){ nV++; (v.materialien || []).forEach(function(m){ importMats(m).forEach(function(x){ if(x.datei) (imp.get(x.datei) ? files : missing).push(x.datei); }); }); }); }); });
-      var html = '<ul class="import-list">' + entries.map(function(en){ return '<li><b>' + esc(en.fach) + ' ' + esc(en.jahrgang) + '</b>: ' + (en.reihen || []).map(function(r){ return esc(r.titel); }).join(', ') + '</li>'; }).join('') + '</ul>'
+      var html = '<ul class="import-list">' + entries.map(function(en){ return '<li><b>' + esc(en.fach) + ' ' + esc(en.jahrgang) + '</b>: ' + (en.reihen || []).map(function(r){ return esc(r.titel) + ' <small data-import-stand>(' + esc(importReiheInfo(en, r)) + ')</small>'; }).join(', ') + '</li>'; }).join('') + '</ul>'
         + '<p>' + nR + ' Reihe(n), ' + nV + ' Unterrichtsvorhaben, ' + files.length + ' Datei(en).</p>'
         + (missing.length ? '<p class="status err" style="margin:0 0 .6rem">Fehlt und wird übersprungen:</p><ul class="import-list">' + missing.map(function(m){ return '<li>' + esc(baseName(m)) + '</li>'; }).join('') + '</ul>' : '')
         + '<fieldset><legend>Wie importieren?</legend><div class="seg"><label><input type="radio" name="modus" value="ergaenzen" checked>Ergänzen</label>'
@@ -3981,13 +4020,13 @@ function startImport(){
       }).then(function(v){
         if(!v) return;
         if(v.modus === 'ersetzen' && !confirm('Wirklich alles ersetzen? Der aktuelle Stand wird durch die Sicherung ersetzt.')) return;
-        return runImport(imp, imp.plan, v.modus);
+        return runImport(imp, imp.plan, v.modus, opt);
       });
-    }).catch(fail);
-  };
-  inp.click();
+  }).catch(fail);
 }
-function runImport(imp, plan, modus){
+function runImport(imp, plan, modus, opt){
+  opt = opt || {};
+  var zielReihen = [];
   var entries = planEntries(plan), replace = modus === 'ersetzen', errors = [], skippedP = 0, count = 0, ok = false, oldFiles = [];
   return ensureFresh().then(function(){
     return planHasPruefung(entries) && !keyP ? askPruefung() : true;
@@ -4033,6 +4072,7 @@ function runImport(imp, plan, modus){
               (Array.isArray(ri.kurse) ? ri.kurse : []).forEach(function(k){
                 if(k && k.id && !findIn(kurseOf(r), k.id)){ if(!Array.isArray(r.kurse)) r.kurse = []; r.kurse.push(JSON.parse(JSON.stringify(k))); }
               });
+              zielReihen.push('#/f/' + f.id + '/' + j.id + '/' + r.id);
               var dir = dirFor(f, j, r), p = Promise.resolve(), tb = importTitelbild(ri), ou = ri.uebersicht;
               if(tb && !r.titelbild) p = p.then(function(){ return up(tb, dir, 'basis'); }).then(function(F){ if(F) r.titelbild = F; });
               var ti = ri.titelseite;
@@ -4080,6 +4120,7 @@ function runImport(imp, plan, modus){
       if(skippedP) msg.push(skippedP + ' Prüfungsdatei(en) übersprungen – das Prüfungspasswort fehlt.');
       if(errors.length) msg.push('Nicht hochgeladen:\n' + errors.join('\n'));
       if(ok && msg.length) alert(msg.join('\n\n'));
+      if(ok && !replace && opt.springen && zielReihen.length === 1 && location.hash !== zielReihen[0]) location.hash = zielReihen[0];
       if(ok && replace && oldFiles.length && confirm('Wiederhergestellt. Sollen die ' + oldFiles.length + ' Dateien des vorherigen Stands aus dem Speicher gelöscht werden? (Empfohlen – spart Platz.)')){
         return deleteFiles(oldFiles).then(function(){ busy(false); toast('Alte Dateien gelöscht.'); }, fail);
       }

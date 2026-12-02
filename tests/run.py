@@ -1347,6 +1347,81 @@ with sync_playwright() as p:
     check('Notizen-Knopf mit eigenem Symbol', page.locator('[data-act=notiz-v] svg').first.inner_html() != page.locator('[data-act=edit-m] svg').first.inner_html())
     edit_off()
 
+    # ================= Import-Eingang: Paket mit import.json über Sammel-Upload / Strg+V =================
+    PASTE_BIN_JS = """(a) => { const dt = new DataTransfer();
+      for (const f of a.files) dt.items.add(new File([new Uint8Array(f.c)], f.n, { type: f.t || '' }));
+      document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }"""
+    d0 = getd(); r0 = reihe_of(d0); n_reihen0 = sum(len(j['reihen']) for f in d0['faecher'] for j in f['jahrgaenge'])
+    v0_titel = r0['vorhaben'][0]['titel']; n_m0 = len(r0['vorhaben'][0]['materialien']); n_v0 = len(r0['vorhaben'])
+    paket = {'version': 2, 'eintraege': [{'fach': 'physik', 'jahrgang': '8', 'reihen': [{'titel': r0['titel'].upper(), 'vorhaben': [
+        {'titel': v0_titel.lower(), 'materialien': [
+            {'typ': 'ab', 'titel': 'Paket-AB', 'bereich': 'sus', 'datei': 'dateien/Paket-AB.pdf'},
+            {'typ': 'ab', 'titel': 'Paket-AB', 'bereich': 'lk', 'datei': 'dateien/Paket-AB.docx'}]},
+        {'titel': 'Paket-Vorhaben', 'ausgeblendet': True, 'planung': {'ziel': 'Die SuS erklären …'}, 'materialien': [
+            {'typ': 'buch', 'titel': 'S. 12 Nr. 3', 'bereich': 'sus', 'text': '**Tipp:** Skizze'}]}]}]}]}
+    def zip_bytes(plan, extra):
+        zb = io.BytesIO(); z = zipfile.ZipFile(zb, 'w', zipfile.ZIP_DEFLATED); z.writestr('import.json', json.dumps(plan))
+        for n, c in extra.items(): z.writestr(n, c)
+        z.close(); return zb.getvalue()
+    pz = zip_bytes(paket, {'dateien/Paket-AB.pdf': b'%PDF-PAKET', 'dateien/Paket-AB.docx': b'DOCX-PAKET'})
+    page.goto(SITE + '#/f/physik/8/optische-instrumente'); page.wait_for_selector('.rows'); time.sleep(0.3)
+    page.hover('.row >> nth=1')
+    page.evaluate(PASTE_BIN_JS, {'files': [{'n': 'paket.zip', 'c': list(pz), 't': 'application/zip'}]})
+    page.wait_for_selector('dialog#sheet[open] [data-import-stand]', timeout=10000)
+    stand = page.locator('[data-import-stand]').all_inner_texts()
+    check('Import-Eingang: Strg+V mit Paket öffnet Import statt Sammel-Upload', page.locator('.sync-modal').count() == 0 and 'importieren' in page.inner_text('dialog#sheet').lower())
+    check('Import-Eingang: Vorschau „ergänzt, 1 neues Vorhaben“', stand == ['(ergänzt, 1 neues Vorhaben)'], stand)
+    shot('27-import-eingang')
+    page.click('dialog#sheet button[value=ok]'); wait_saved()
+    d1 = getd(); r1 = reihe_of(d1); n_reihen1 = sum(len(j['reihen']) for f in d1['faecher'] for j in f['jahrgaenge'])
+    m_neu = [m for m in r1['vorhaben'][0]['materialien'] if m['titel'] == 'Paket-AB']
+    pv = [v for v in r1['vorhaben'] if v['titel'] == 'Paket-Vorhaben']
+    check('Import-Eingang: keine neue Reihe (Groß/Klein egal)', n_reihen1 == n_reihen0, (n_reihen0, n_reihen1))
+    check('Import-Eingang: bestehendes Vorhaben ergänzt (SuS + LK)', len(r1['vorhaben'][0]['materialien']) == n_m0 + 2 and sorted(m['bereich'] for m in m_neu) == ['lk', 'sus'] and all(m['datei'] for m in m_neu), [(m['titel'], m['bereich']) for m in m_neu])
+    check('Import-Eingang: neues Vorhaben hinten, ausgeblendet, mit Planung + Buchaufgabe', len(r1['vorhaben']) == n_v0 + 1 and r1['vorhaben'][-1]['titel'] == 'Paket-Vorhaben'
+          and pv[0]['ausgeblendet'] and pv[0].get('planung', {}).get('ziel') == 'Die SuS erklären …' and pv[0]['materialien'][0]['typ'] == 'buch' and pv[0]['materialien'][0].get('text'), pv)
+    check('Import-Eingang: Seite bleibt bei der Reihe', '#/f/physik/8/optische-instrumente' in page.url, page.url)
+    # Dasselbe Paket noch einmal über „Ordner oder Dateien hochladen“ → nichts doppelt
+    page.goto(SITE + '#/einstellungen/verwaltung'); page.wait_for_selector('[data-act=sync]')
+    open(OUT + '/paket.zip', 'wb').write(pz)
+    page.click('[data-act=sync]'); page.wait_for_selector('dialog#sheet[open] [data-pick=files]')
+    with page.expect_file_chooser() as fc:
+        page.click('[data-pick=files]')
+    fc.value.element.set_input_files(OUT + '/paket.zip')
+    page.wait_for_selector('dialog#sheet[open] [data-import-stand]', timeout=10000)
+    stand = page.locator('[data-import-stand]').all_inner_texts()
+    check('Import-Eingang: Sammel-Upload erkennt Paket, Vorschau „ergänzt“', stand == ['(ergänzt)'], stand)
+    page.click('dialog#sheet button[value=ok]'); time.sleep(0.5); page.wait_for_selector('#busy:not(.on)', state='attached', timeout=60000); page.wait_for_selector('#saving:not(.on)', state='attached', timeout=60000); time.sleep(0.4)
+    r2_ = reihe_of(getd())
+    check('Import-Eingang: zweimal importiert → nichts doppelt', len(r2_['vorhaben']) == n_v0 + 1 and len(r2_['vorhaben'][0]['materialien']) == n_m0 + 2 and len(r2_['vorhaben'][-1]['materialien']) == 1,
+          (len(r2_['vorhaben']), len(r2_['vorhaben'][0]['materialien'])))
+    # Neue Reihe aus losen Dateien (import.json + Datei, ohne ZIP) → Seite springt zur neuen Reihe
+    os.makedirs(FILES + '/paket2/dateien', exist_ok=True)
+    json.dump({'version': 2, 'eintraege': [{'fach': 'Physik', 'jahrgang': '8', 'reihen': [{'titel': 'Paket-Reihe', 'vorhaben': [{'titel': 'Start', 'materialien': [
+        {'typ': 'ab', 'titel': 'Start-AB', 'bereich': 'sus', 'datei': 'dateien/Start-AB.pdf'}]}]}]}]}, open(FILES + '/paket2/import.json', 'w'))
+    open(FILES + '/paket2/dateien/Start-AB.pdf', 'wb').write(b'%PDF-START')
+    page.goto(SITE + '#/einstellungen/verwaltung'); page.wait_for_selector('[data-act=sync]')
+    page.click('[data-act=sync]'); page.wait_for_selector('dialog#sheet[open] [data-pick=dir]')
+    with page.expect_file_chooser() as fc:
+        page.click('[data-pick=dir]')
+    fc.value.element.set_input_files(FILES + '/paket2')
+    page.wait_for_selector('dialog#sheet[open] [data-import-stand]', timeout=10000)
+    check('Import-Eingang: Ordner mit import.json, Vorschau „neu“', page.locator('[data-import-stand]').all_inner_texts() == ['(neu)'], page.locator('[data-import-stand]').all_inner_texts())
+    page.click('dialog#sheet button[value=ok]'); wait_saved(); time.sleep(0.5)
+    pr_ = [r for f in getd()['faecher'] for j in f['jahrgaenge'] for r in j['reihen'] if r['titel'] == 'Paket-Reihe']
+    check('Import-Eingang: neue Reihe angelegt, Seite springt hin', len(pr_) == 1 and pr_[0]['vorhaben'][0]['materialien'][0]['datei'] and ('#/f/physik/8/' + pr_[0]['id']) in page.url, page.url)
+    # ZIP ohne import.json bleibt Sammel-Upload
+    zb = io.BytesIO(); z = zipfile.ZipFile(zb, 'w'); z.writestr('P8 Test - 1 Lose.pdf', b'%PDF-LOSE'); z.close()
+    page.goto(SITE + '#/f/physik/8/optische-instrumente'); page.wait_for_selector('.rows'); time.sleep(0.3); page.mouse.move(5, 5)
+    page.evaluate(PASTE_BIN_JS, {'files': [{'n': 'lose.zip', 'c': list(zb.getvalue()), 't': 'application/zip'}]})
+    page.wait_for_selector('.sync-modal .sync-panel', timeout=10000)
+    check('Import-Eingang: ZIP ohne import.json → Sammel-Upload', page.locator('dialog#sheet[open] [data-import-stand]').count() == 0 and page.locator('.sync-panel td.fname', has_text='Lose').count() == 1)
+    page.click('.sync-panel [data-s=close]'); time.sleep(0.3)
+    # Aufräumen: Paket-Reihe wieder entfernen (Sicherung unten soll unverändert bleiben)
+    page.evaluate("""async () => { const K = await T.keys('1234','pruefung123'); const d = await T.getData(K);
+      for (const f of d.faecher) for (const j of f.jahrgaenge) j.reihen = j.reihen.filter(r => r.titel !== 'Paket-Reihe'); await T.putData(K, d); }""")
+    page.reload(); page.wait_for_selector('.rows, .reihe-card, #app', timeout=20000); time.sleep(0.5)
+
     # ================= C: Sicherung -> „Alles ersetzen“ =================
     page.evaluate("""async () => { const K = await T.keys('1234','pruefung123'); const d = await T.getData(K);
       const r = d.faecher[1].jahrgaenge[0].reihen.find(x => x.id === 'optische-instrumente');

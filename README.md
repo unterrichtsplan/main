@@ -177,6 +177,7 @@ Materialsammlung als Web-App (GitHub Pages). Schülerinnen, Schüler und Lehrkr�
 - **Einstellungen → Verwaltung → Importieren / Wiederherstellen**: ZIP mit `import.json` und Dateien (oder auf dem iPad: `import.json` und Dateien gemeinsam auswählen).
   - **Ergänzen**: Vorhandene Reihen und Vorhaben mit gleichem Namen werden ergänzt, nichts wird überschrieben.
   - **Alles ersetzen**: stellt eine Sicherung („Alles herunterladen“) vollständig wieder her – Fächer mit Farben, Reihenfolge, Ausgeblendetes, Titelbilder, Datei zur Reihe, Lehrkraft-Dateien, Kurs-Links. Prüfungen nur mit Prüfungspasswort (beim Sichern und beim Wiederherstellen).
+- **Import-Eingang:** Ein ZIP (oder Ordner) mit `import.json` lässt sich auch über „+ Material“ → „Ordner oder mehrere Dateien“, per Ziehen auf die Seite oder mit Strg+V einfügen – statt des Sammel-Uploads öffnet sich dann der Import. Die Vorschau zeigt pro Reihe „neu“ oder „ergänzt, n neue Vorhaben“. Bei genau einer Reihe springt die Seite danach dorthin. Gedacht für Pakete, die Claude vorbereitet (Skill „material-einsortieren“).
 - Tipp: Ab und zu **Einstellungen → Verwaltung → Alles herunterladen** mit eingegebenem Prüfungspasswort und die ZIP am Laptop ablegen.
 
 ## Mehrere Geräte
