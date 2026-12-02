@@ -316,15 +316,72 @@ with sync_playwright() as p:
     for k in '1234': page2.click(f'#pad [data-k="{k}"]')
     page2.wait_for_selector('.rows', timeout=30000)
     check('SuS: kein Lehrkraft-Knopf', page2.locator('#kurs-exit').is_hidden())
-    page2.goto(SITE); page2.wait_for_selector('.rows')
-    check('SuS: Start merkt Kursansicht', '#/kurs/' in page2.url)
+    check('SuS: Reihe hat Rückweg zur Kurs-Seite', page2.locator('.kurs-zurueck a').get_attribute('href') == '#/kurs/physik/8')
+    page2.goto(SITE); page2.wait_for_selector('body.kurs .page-head')
+    check('SuS: Start = eigener Kurs (Fach + Jahrgang)', page2.url.endswith('#/kurs/physik/8'), page2.url)
+    check('SuS: keine Startseite mit allen Fächern, keine Suche, kein Zahnrad', page2.locator('.faecher').count() == 0 and page2.locator('#search-btn').is_hidden() and page2.locator('#settings-link').is_hidden())
+    page2.goto(SITE + '#/f/physik/8/optische-instrumente'); page2.wait_for_selector('body.kurs .page-head'); time.sleep(0.2)
+    check('SuS: Lehrkraft-Seiten führen zum eigenen Kurs', page2.url.endswith('#/kurs/physik/8') and page2.locator('.lk-area').count() == 0, page2.url)
+    page2.goto(SITE + '#/suche'); page2.wait_for_selector('body.kurs .page-head'); time.sleep(0.2)
+    check('SuS: Suche führt zum eigenen Kurs', page2.url.endswith('#/kurs/physik/8'), page2.url)
+    # Zweites Fach mit Parallelkursen (nur für diesen Abschnitt, wird unten wieder entfernt)
+    page.evaluate("""async () => { const K = await T.keys('1234','pruefung123'); const d = await T.getData(K);
+      d.faecher.push({ id:'mathe-t', name:'Mathe T', farbe:'blau', vorlage:'mathe', extern:null, jahrgaenge:[{ id:'ef', name:'EF', reihen:[
+        { id:'fkt', titel:'Funktionen', kurse:[{ id:'ef1', name:'EF1' }, { id:'ef2', name:'EF2' }], vorhaben:[{ id:'v1', titel:'Start', materialien:[] }] },
+        { id:'abl', titel:'Ableitungen', kurse:[{ id:'ef1', name:'EF1' }], vorhaben:[{ id:'v2', titel:'Steigung', ausgeblendet:true, kurse:{ ef1:{ ausgeblendet:false } }, materialien:[] }] },
+        { id:'int', titel:'Integrale', vorhaben:[{ id:'v3', titel:'Fläche', ausgeblendet:true, materialien:[] }] } ] },
+        { id:'q2', name:'Q2', reihen:[{ id:'leer', titel:'Leer', vorhaben:[{ id:'v4', titel:'x', ausgeblendet:true, materialien:[] }] }] }] });
+      await T.putData(K, d); }""")
+    # Frisch installierte App (eigener Speicher): Code ist da, Kurs noch nicht
+    page2.evaluate("localStorage.removeItem('um-meinekurse'); localStorage.removeItem('um-kurs')")
+    page2.goto(SITE); page2.reload(); page2.wait_for_selector('.kurs-wahl')
+    page2.screenshot(path=f'{OUT}/09-sus-kurs-waehlen.png')
+    tiles = page2.locator('.kurs-wahl a.jg').evaluate_all("els => els.map(e => e.getAttribute('href'))")
+    check('SuS ohne Kurs: „Kurs wählen“ statt Startseite', '#/kurse' in page2.url and page2.locator('.rows').count() == 0 and page2.locator('.hero').count() == 0, page2.url)
+    check('Kurs wählen: Parallelkurse einzeln, nur mit Freigeschaltetem', '#/kurs/mathe-t/ef/-/ef1' in tiles and '#/kurs/mathe-t/ef/-/ef2' in tiles and '#/kurs/mathe-t/ef' not in tiles and not any('mathe-t/q2' in t for t in tiles), tiles)
+    page2.click('.kurs-wahl a.jg[href="#/kurs/mathe-t/ef/-/ef1"]'); page2.wait_for_selector('[data-kr]')
+    karten = page2.locator('[data-kr]').evaluate_all("els => els.map(e => e.dataset.kr)")
+    check('Kurs-Seite EF1: nur Sichtbares, aktuelle Reihe oben', karten == ['abl', 'fkt'] and page2.locator('.reihe-card.aktuell').get_attribute('data-kr') == 'abl' and 'Mathe T EF1' in page2.inner_text('[data-kurs-pill]'), karten)
+    check('Kurs gemerkt', page2.evaluate("JSON.parse(localStorage.getItem('um-meinekurse'))") == [{'f': 'mathe-t', 'j': 'ef', 'k': 'ef1'}])
+    page2.click('[data-kr=abl]'); page2.wait_for_selector('.rows')
+    check('Reihe in EF1: Parallelkurs-Stand', '#/kurs/mathe-t/ef/abl/ef1' in page2.url and 'Steigung' in page2.inner_text('.rows'), page2.url)
+    page2.click('.kurs-zurueck a'); page2.wait_for_selector('[data-kr]')
+    check('Zurück zur Kurs-Seite EF1', page2.url.endswith('#/kurs/mathe-t/ef/-/ef1'), page2.url)
+    # Zweiter Kurs über „Meine Kurse“
+    page2.click('[data-meine-kurse]'); page2.wait_for_selector('.kurs-wahl')
+    check('Meine Kurse: gewählter Kurs nicht mehr zur Auswahl', 'EF1' not in page2.locator('.kurs-wahl a.jg').all_inner_texts() and page2.locator('.mk').count() == 1)
+    page2.click('.kurs-wahl a.jg[href="#/kurs/physik/8"]'); page2.wait_for_selector('.kursbar a.kchip'); time.sleep(0.2)
+    page2.screenshot(path=f'{OUT}/09-sus-zwei-kurse.png')
+    chips = page2.locator('.kursbar a.kchip').all_inner_texts()
+    check('Zwei Kurse: Umschalter oben', [c.strip() for c in chips] == ['Mathe T EF1', 'Physik 8'] and page2.locator('.kursbar a.kchip.on').inner_text().strip() == 'Physik 8', chips)
+    page2.goto(SITE + '#/kurse'); page2.wait_for_selector('.mk')
+    check('Höchstens 2 Kurse', page2.locator('.mk').count() == 2 and page2.locator('.kurs-wahl').count() == 0)
+    page2.goto(SITE + '#/kurs/mathe-t/ef/-/ef1'); page2.wait_for_selector('[data-kr]')
+    page2.goto(SITE); page2.reload(); page2.wait_for_selector('[data-kr]')
+    check('Start: zuletzt geöffneter Kurs', page2.url.endswith('#/kurs/mathe-t/ef/-/ef1'), page2.url)
+    # Alter Kurs-Link auf eine Reihe ersetzt den Kurs desselben Jahrgangs, nicht den anderen
+    page2.goto(SITE + '#/kurs/mathe-t/ef/fkt/ef2'); page2.wait_for_selector('.rows')
+    check('Kurs-Link: Parallelkurs gewechselt', page2.evaluate("JSON.parse(localStorage.getItem('um-meinekurse'))") == [{'f': 'mathe-t', 'j': 'ef', 'k': 'ef2'}, {'f': 'physik', 'j': '8', 'k': ''}])
+    # Versteckter Rückweg (5× Fach-Schild) → Einstellungen
+    page2.goto(SITE + '#/kurs/physik/8'); page2.wait_for_selector('[data-kurs-pill]')
     for _ in range(5): page2.click('[data-kurs-pill]')
-    page2.wait_for_selector('[data-act=leave-kurs]')
+    page2.wait_for_selector('[data-act=gesamt-an]')
     page2.screenshot(path=f'{OUT}/09-sus-einstellungen.png')
     check('SuS: Einstellungen ohne Speicher', page2.locator('.tabs a').all_inner_texts() == ['Info', 'Zugang', 'Verwaltung'], page2.locator('.tabs a').all_inner_texts())
-    page2.click('[data-act=leave-kurs]'); page2.wait_for_selector('.faecher')
+    page2.click('[data-meine-kurse]'); page2.wait_for_selector('.mk')
+    page2.click('.mk [data-act=kurs-weg] >> nth=0'); time.sleep(0.3)
+    check('Meine Kurse: Kurs entfernen', page2.locator('.mk').count() == 1 and page2.locator('.kurs-wahl').count() == 1)
+    page2.goto(SITE + '#/einstellungen/zugang'); page2.wait_for_selector('[data-act=gesamt-an]')
+    page2.click('[data-act=gesamt-an]'); page2.wait_for_selector('.faecher')
     page2.goto(SITE); page2.wait_for_selector('.faecher')
-    check('SuS: Kursmodus beendet', '#/kurs/' not in page2.url)
+    check('Lehrkraft ohne Schlüssel: „Alle Fächer anzeigen“', '#/kurs/' not in page2.url and page2.locator('#settings-link').is_visible())
+    page2.goto(SITE + '#/einstellungen/zugang'); page2.wait_for_selector('[data-act=gesamt-aus]')
+    page2.click('[data-act=gesamt-aus]'); page2.wait_for_selector('body.kurs .page-head')
+    check('Zurück zu „Nur meine Kurse“', '#/kurs/physik/8' in page2.url, page2.url)
+    page.evaluate("""async () => { const K = await T.keys('1234','pruefung123'); const d = await T.getData(K);
+      d.faecher = d.faecher.filter(f => f.id !== 'mathe-t'); await T.putData(K, d); }""")
+    page.evaluate("document.querySelector('#reload').click()"); page.wait_for_selector('#toast.on', timeout=20000); time.sleep(0.3)
+    page.evaluate("document.querySelector('#toast').classList.remove('on')")
 
 
     # ================= A: Sammel-Upload (Ordnerstruktur wie am Laptop) =================

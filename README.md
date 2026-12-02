@@ -34,12 +34,15 @@ Materialsammlung als Web-App (GitHub Pages). Schülerinnen, Schüler und Lehrkr�
 
 ## Mit dem Kurs teilen
 
-- In einer Reihe auf **Mit Kurs teilen** tippen: Link und QR-Code.
-- Über den Link sehen SuS nur diese Reihe – ohne Hauptmenü, ohne Ausgeblendetes, ohne Lehrkraft-Material. Das Gerät merkt sich die Reihe.
+- **Ganzer Kurs:** Auf der Jahrgangsseite **Mit Kurs teilen** (bei Parallelkursen oben den Kurs wählen): Link und QR-Code zur Kurs-Seite mit allen Reihen, in denen etwas freigeschaltet ist – die aktuelle Reihe oben.
+- **Eine Reihe:** In der Reihe **Mit Kurs teilen**. Auch dieser Link merkt sich den ganzen Kurs (Fach + Jahrgang).
+- **Geräte ohne Token (SuS) zeigen nur „Meine Kurse“** – höchstens 2 Kurse, oben umschaltbar. Keine Startseite mit allen Fächern, keine Suche, keine Lehrkraft-Seiten. Ohne gewählten Kurs erscheint **Kurs wählen** (nur Fach und Jahrgang bzw. Parallelkurs, in dem etwas freigeschaltet ist). „Meine Kurse“ steht unten auf der Kurs-Seite.
+- **iPad/iPhone:** Die Home-Bildschirm-App hat einen eigenen Speicher (und QR-Codes öffnen Safari). Also in der App einmal Code eingeben und den Kurs wählen.
+- Das ist Ordnung, kein Schutz: Mit dem Zugangscode sind alle Inhalte lesbar.
 - Ganz unten: **Alle Materialien herunterladen** – ein ZIP mit allem, was SuS sehen (z. B. zur Vorbereitung auf einen Test).
 - **Zurück zur ganzen Sammlung (Lehrkraft):**
   - Auf Geräten mit eingetragenem Token gibt es oben den Knopf **Lehrkraft-Ansicht**; diese Geräte bleiben nie im Kursmodus hängen.
-  - Auf anderen Geräten: **5× schnell auf das Fach-Schild** (z. B. „Physik 8“) tippen oder die Adresse mit `#/einstellungen` aufrufen → Reiter **Zugang** → **Kursansicht auf diesem Gerät beenden**.
+  - Auf anderen Geräten: **5× schnell auf das Fach-Schild** (z. B. „Physik 8“) tippen oder die Adresse mit `#/einstellungen` aufrufen → Reiter **Zugang** → **Alle Fächer anzeigen (für Lehrkräfte)** (zurück mit „Nur meine Kurse anzeigen“).
 
 ## Titelbild einer Reihe
 

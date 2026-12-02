@@ -454,6 +454,17 @@ mark{background:#FFE58A;color:inherit;border-radius:3px;padding:0 .1em}
 .kchip.add{font-weight:600;color:var(--muted);border-style:dashed}
 .kurs-hint{flex-basis:100%;margin:.2rem 0 0;font-size:.85rem;color:var(--muted)}
 .kurs .pill{cursor:default;-webkit-user-select:none;user-select:none}
+/* Meine Kurse (SuS-Geräte): Kurs-Seite pro Fach + Jahrgang */
+a.kchip{text-decoration:none}
+.kurs-sub{font-size:1.05rem;color:var(--muted);margin:1.6rem 0 .7rem}
+.reihe-card.aktuell{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc),var(--shadow)}
+.reihe-card .akt-badge{margin-left:.4rem;vertical-align:middle}
+.kurs-zurueck{margin:0 0 .4rem}
+.mk{display:flex;align-items:center;gap:.5rem}
+.mk .reihe-card{flex:1}
+.mk .fach-icon .i{width:1.6rem;height:1.6rem;color:var(--acc)}
+.kurs-wahl{margin-top:.2rem}
+.kurs-wahl .fach{margin-bottom:.9rem}
 /* Teilen */
 .qr-box{display:grid;place-items:center;margin:.2rem 0 .9rem}
 .qr-box svg{width:min(240px,64vw);height:auto;background:#fff;padding:8px;border-radius:14px;border:1px solid var(--line)}
@@ -1183,7 +1194,8 @@ function renderJahrgang(f, j){
   var reihen = j.reihen || [], base = '#/f/' + encodeURIComponent(f.id) + '/' + encodeURIComponent(j.id);
   var html = '<div class="acc-' + esc(f.farbe || 'blau') + '">' + crumbs([[f.name + ' ' + j.name, base]])
     + '<div class="page-head"><h1>' + esc(f.name) + '</h1><span class="pill">' + esc(jgLabel(j)) + '</span>' + tools('j', idsAttr({f:f, j:j}), {noMove:true})
-    + '<span class="spacer"></span><button class="pillbtn" data-act="export-j" ' + idsAttr({f:f, j:j}) + '>' + ico('zip') + '<span class="lbl">Herunterladen</span></button>'
+    + '<span class="spacer"></span><button class="pillbtn" data-act="share-j" ' + idsAttr({f:f, j:j}) + '>' + ico('qr') + '<span class="lbl">Mit Kurs teilen</span></button>'
+    + '<button class="pillbtn" data-act="export-j" ' + idsAttr({f:f, j:j}) + '>' + ico('zip') + '<span class="lbl">Herunterladen</span></button>'
     + '<span class="sub">Unterrichtsreihen</span></div>';
   if(!reihen.length) html += '<div class="empty-state">Hier ist noch keine Reihe eingetragen.</div>';
   html += '<div class="reihen" data-sort="r" ' + idsAttr({f:f, j:j}) + '>';
@@ -1356,7 +1368,7 @@ function renderReihe(f, j, r, mode, kk){
   document.title = r.titel;
   var kurs = mode === 'kurs', k = kurs ? (kk || null) : wahlKurs(r), base = '#/f/' + encodeURIComponent(f.id) + '/' + encodeURIComponent(j.id), ids = idsAttr({f:f, j:j, r:r});
   var kids = k ? ids + ' data-k="' + esc(k.id) + '"' : ids;
-  var html = '<div class="acc-' + esc(f.farbe || 'blau') + '">' + (kurs ? '' : crumbs([[f.name + ' ' + j.name, base], [r.titel, base + '/' + encodeURIComponent(r.id)]]))
+  var html = '<div class="acc-' + esc(f.farbe || 'blau') + '">' + (kurs ? kursZurueck(f, j, k) : crumbs([[f.name + ' ' + j.name, base], [r.titel, base + '/' + encodeURIComponent(r.id)]]))
     + '<div class="page-head"><h1>' + esc(r.titel) + '</h1>' + (kurs ? '<span class="pill" data-kurs-pill>' + esc(f.name + ' ' + (k ? k.name : j.name)) + '</span>' : tools('r', ids, {noMove:true}))
     + (kurs ? '' : '<span class="spacer"></span><button class="pillbtn" data-act="share-r" ' + kids + '>' + ico('qr') + '<span class="lbl">' + (k ? 'Mit ' + esc(k.name) + ' teilen' : 'Mit Kurs teilen') + '</span></button>')
     + (r.inhaltsfeld ? '<span class="sub">' + esc(r.inhaltsfeld) + '</span>' : '') + '</div>';
@@ -1494,12 +1506,13 @@ function wireSuche(){
 /* Info: wenige aufklappbare Gruppen mit kurzen Fragen und Antworten – für alle, die etwas nachlesen wollen */
 var INFO = [
   { titel:'Für Schülerinnen und Schüler', offen:true, eintraege:[
-    ['Wie komme ich zum Material?', 'Über den Link oder QR-Code deiner Lehrkraft. Beim ersten Mal den Zugangscode eingeben – danach merkt sich das Gerät ihn.'],
+    ['Wie komme ich zum Material?', 'Zugangscode eingeben, dann deinen Kurs wählen (oder Link/QR-Code deiner Lehrkraft öffnen). Danach startet die App immer in deinem Kurs.'],
+    ['Zweites Fach / Kurs wechseln', 'Unten auf der Kurs-Seite „Meine Kurse“: höchstens 2 Kurse. Oben wechselst du zwischen ihnen.'],
     ['Wie speichere ich eine Datei?', 'Material öffnen → „Teilen“ (iPad) bzw. „Speichern“ (Laptop). „Alle Materialien herunterladen“ unten in der Reihe lädt alles auf einmal.'],
     ['Material in GoodNotes', 'Material öffnen → oben den blauen Knopf „Teilen“ → GoodNotes. Nicht das Teilen von Safari: Das schickt nur die Code-Seite.'],
     ['Was bedeuten die Sterne?', '★ Basis · ★★ Standard · ★★★ Erweiterung.'],
     ['Checkliste', 'Aussage antippen: 1× noch unsicher (gelb), 2× kann ich sicher (grün). Die Einschätzung bleibt nur auf deinem Gerät.'],
-    ['Ich sehe zu wenig / zu viel', 'Du siehst nur, was für deinen Kurs freigeschaltet ist. Die markierte Einheit ist die aktuelle. Zur ganzen Sammlung (nur Lehrkräfte): 5× auf das Fach-Schild oben tippen.']
+    ['Ich sehe zu wenig / zu viel', 'Du siehst nur, was für deinen Kurs freigeschaltet ist. Die markierte Reihe/Einheit ist die aktuelle. Einstellungen (nur Lehrkräfte): 5× auf das Fach-Schild oben tippen.']
   ]},
   { titel:'Was ist das? Wer sieht was?', eintraege:[
     ['Grundidee', 'Eine Sammlung von Unterrichtsmaterial nach Fach → Jahrgang → Reihe → Unterrichtsvorhaben. Die Lehrkraft bearbeitet, SuS sehen nur Freigeschaltetes. Ohne Konto, ohne Schülerdaten, offline nutzbar.'],
@@ -1521,7 +1534,8 @@ var INFO = [
   { titel:'Im Unterricht', eintraege:[
     ['Freischalten', 'Das Auge an Vorhaben und Material blendet ein/aus – auch ohne Bearbeiten-Modus. „⋯“ am Vorhaben: „Bis hier freischalten“. „Sichtbar ab“ (im Material-Dialog) schaltet an einem Tag automatisch frei, z. B. Lösungen.'],
     ['Aktuelle Einheit', 'Das letzte freigeschaltete Vorhaben ist leicht hervorgehoben; die Kursansicht springt dorthin. „⋯“ → „Als heute markieren“ hat für diesen Tag Vorrang.'],
-    ['Mit Kurs teilen', 'Oben „Mit Kurs teilen“: Link und QR-Code nur zu dieser Reihe (ohne Ausgeblendetes und Lehrkraft-Material). Dort auch „SuS-Ansicht öffnen“ – z. B. zum Spiegeln am Beamer.'],
+    ['Mit Kurs teilen', 'Auf der Jahrgangsseite: Link/QR-Code zum ganzen Kurs (alle Reihen, nur Freigeschaltetes) – die App der SuS startet danach immer dort. In der Reihe: Link nur zu dieser Reihe. Dort auch „SuS-Ansicht öffnen“ – z. B. zum Spiegeln am Beamer.'],
+    ['Was sehen SuS in der App?', 'Geräte ohne GitHub-Schlüssel zeigen nur „Meine Kurse“ (höchstens 2): keine Startseite mit allen Fächern, keine Suche. Am iPad hat die Home-Bildschirm-App einen eigenen Speicher – dort einmal Code eingeben und Kurs wählen. Nur Ordnung, kein Schutz: Mit dem Code sind alle Inhalte lesbar. Andere Lehrkräfte ohne Schlüssel: Einstellungen → Zugang → „Alle Fächer anzeigen“.'],
     ['QR-Code zu einem Material', 'Material öffnen → „QR“: QR-Code direkt zu diesem Material und ein großes Feld für den Arbeitsauftrag (wird nicht gespeichert). Vollbild mit F, Pfeiltasten → nächstes/vorheriges Material.'],
     ['Parallelkurse', 'Eine Reihe für mehrere Kurse: jeder Kurs mit eigener Freischaltung, eigenem Hinweis und Link. Oben „Freischalten für“ wählt den Kurs.'],
     ['Hinweis-Banner', 'Gelber Hinweis oben in der Reihe (z. B. „Test am Freitag“) mit Ablaufdatum – für alle oder nur einen Kurs.']
@@ -1557,7 +1571,8 @@ function renderSettings(tab){
         + g.eintraege.map(function(x){ return '<dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd>'; }).join('') + '</dl></details>'; }).join('') + '</section>';
   }
   if(tab === 'zugang'){
-    if(loadJSON(KURS_KEY)) html += '<section class="panel"><h2>Kursansicht</h2><button class="btn" data-act="leave-kurs">Kursansicht auf diesem Gerät beenden</button></section>';
+    if(!canEdit()) html += '<section class="panel"><h2>Meine Kurse</h2><div class="btnline" style="margin:0"><a class="btn" href="#/kurse" data-meine-kurse>Kurse ändern</a>'
+      + (loadJSON(GESAMT_KEY) ? '<button class="btn" data-act="gesamt-aus">Nur meine Kurse anzeigen</button>' : '<button class="btn" data-act="gesamt-an">Alle Fächer anzeigen (für Lehrkräfte)</button>') + '</div></section>';
     if(keyB){
       html += '<section class="panel"><h2>Dieses Gerät</h2><div class="btnline" style="margin:0">'
         + (keyP ? '' : '<button class="btn" data-act="unlock-p">' + ico('lock') + 'Prüfungspasswort eingeben</button>')
@@ -1644,10 +1659,24 @@ function render(){
   if(!keyB){ app.innerHTML = renderLock(); wireLock(); return; }
   if(!data){ app.innerHTML = '<div class="center-spin"><span class="spin"></span></div>'; return; }
   document.title = data.titel || 'Unterrichtsmaterial';
+  /* SuS-Geräte (ohne Token): nur „Meine Kurse“ – Startseite, Fach-/Jahrgangsseiten und Suche führen zum eigenen Kurs */
+  if(susModus()){
+    document.body.classList.add('kurs'); $('#search-btn').hidden = true;
+    if(!kurs && parts[0] !== 'kurse'){
+      var ziel = startKursRoute() || '#/kurse';
+      history.replaceState(null, '', ziel); return render();
+    }
+    if(parts[0] === 'kurse'){ app.innerHTML = renderMeineKurse(); return; }
+    var mk = kursAusRoute(location.hash);
+    if(mk && kursDaten(mk)) merkeKurs(mk);
+  }
+  if(parts[0] === 'kurse'){ app.innerHTML = renderMeineKurse(); return; }
   if(kurs){
-    var kf = findIn(data.faecher, parts[1]), kj = kf && findIn(kf.jahrgaenge, parts[2]), kr = kj && findIn(kj.reihen, parts[3]);
+    var kf = findIn(data.faecher, parts[1]), kj = kf && findIn(kf.jahrgaenge, parts[2]);
+    if(kj && (!parts[3] || parts[3] === '-')){ app.innerHTML = renderKursJahrgang(kf, kj, parts[4] || ''); return; }
+    var kr = kj && findIn(kj.reihen, parts[3]);
     var kk = kr && parts[4] ? findIn(kurseOf(kr), parts[4]) || null : null;
-    app.innerHTML = kr ? renderReihe(kf, kj, kr, 'kurs', kk) : '<div class="empty-state">Diese Reihe gibt es nicht (mehr).</div>';
+    app.innerHTML = kr ? renderReihe(kf, kj, kr, 'kurs', kk) : '<div class="empty-state">Diese Reihe gibt es nicht (mehr).' + (kj ? ' <a href="' + kursJgHash(kf.id, kj.id, parts[4] || '') + '">Zum Kurs</a>' : '') + '</div>';
     hydrate();
     if(kr) kursEinstieg(kf, kj, kr, kk);
     return;
@@ -2963,6 +2992,7 @@ var actions = {
     });
   }),
   'share-r': function(c){ shareReihe(c.f, c.j, c.r, c.k); },
+  'share-j': function(c){ shareJahrgang(c.f, c.j, ''); },
   'buch-m': function(c){
     if(!c.m) return;
     var dlg = $('#sheet');
@@ -2970,7 +3000,14 @@ var actions = {
       + '<div class="sheet-actions"><button class="btn primary" value="ok">OK</button></div></form>';
     dlg.returnValue = ''; dlg.showModal();
   },
-  'leave-kurs': function(){ try{ localStorage.removeItem(KURS_KEY); }catch(e){} toast('Kursansicht auf diesem Gerät beendet.'); location.hash = '#/'; },
+  'kurs-weg': function(c){
+    var weg = gueltigeKurse()[+c._el.dataset.i]; if(!weg) return;
+    saveJSON(MK_KEY, meineKurse().filter(function(x){ return !gleicherKurs(x, weg); }));
+    if(gleicherKurs(kursAusRoute(loadJSON(KURS_KEY)), weg)){ try{ localStorage.removeItem(KURS_KEY); }catch(e){} }
+    render();
+  },
+  'gesamt-an': function(){ saveJSON(GESAMT_KEY, 1); location.hash = '#/'; },
+  'gesamt-aus': function(){ try{ localStorage.removeItem(GESAMT_KEY); }catch(e){} location.hash = '#/'; },
   'import': function(){ startImport(); },
   'sync': function(){ openSyncPicker({}); },
   'sync-j': function(c){ openSyncPicker({ f:c.f.id, j:c.j.id }); },
@@ -3345,15 +3382,130 @@ function loadQr(){
   if(!qrPromise) qrPromise = new Promise(function(res, rej){ var sc = document.createElement('script'); sc.src = 'lib/qrcode/qrcode.js'; sc.onload = function(){ res(window.qrcode); }; sc.onerror = rej; document.head.appendChild(sc); });
   return qrPromise;
 }
+/* =====================================================================
+   Meine Kurse (SuS-Geräte ohne Token): nur die eigenen Kurse, höchstens 2.
+   Ein Kurs = Fach + Jahrgang (+ Parallelkurs). Route #/kurs/FACH/JG bzw. #/kurs/FACH/JG/-/KURS.
+   um-meinekurse = [{ f, j, k }] (IDs, k = Parallelkurs-ID oder ''); um-kurs = zuletzt geöffneter Kurs.
+   Auf iPad/iPhone hat die Home-Bildschirm-App einen eigenen Speicher → Kurs dort selbst wählen.
+   Hinweis: nur Ordnung, kein Schutz – alle Inhalte sind mit demselben Zugangscode verschlüsselt.
+   ===================================================================== */
+var MK_KEY = 'um-meinekurse', GESAMT_KEY = 'um-gesamt', MAX_KURSE = 2;
+function susModus(){ return !canEdit() && !loadJSON(GESAMT_KEY); }
+function kursAusRoute(h){
+  if(typeof h !== 'string') return null;
+  var p = h.split('?')[0].replace(/^#\/?/, '').split('/').map(function(x){ try{ return decodeURIComponent(x); }catch(e){ return x; } });
+  return p[0] === 'kurs' && p[1] && p[2] ? { f:p[1], j:p[2], k:p[4] || '' } : null;
+}
+function meineKurse(){
+  var l = loadJSON(MK_KEY);
+  if(!Array.isArray(l)){ var alt = kursAusRoute(loadJSON(KURS_KEY)); l = alt ? [alt] : []; }   // bisher: nur eine gemerkte Reihe
+  return l.filter(function(x){ return x && x.f && x.j; }).slice(-MAX_KURSE);
+}
+function gleicherKurs(a, b){ return !!(a && b) && a.f === b.f && a.j === b.j; }
+function merkeKurs(x){
+  var l = meineKurse(), neu = { f:x.f, j:x.j, k:x.k || '' }, i = -1;
+  l.forEach(function(y, n){ if(gleicherKurs(x, y)) i = n; });
+  if(i >= 0) l[i] = neu; else l.push(neu);   // Reihenfolge bleibt (Umschalter springt nicht)
+  saveJSON(MK_KEY, l.slice(-MAX_KURSE));
+  saveJSON(KURS_KEY, kursJgHash(x.f, x.j, x.k));
+}
+function kursDaten(x){ var f = data && findIn(data.faecher, x.f), j = f && findIn(f.jahrgaenge, x.j); return j ? { f:f, j:j, k:x.k || '' } : null; }
+function gueltigeKurse(){ return meineKurse().filter(kursDaten); }
+function kursJgHash(fid, jid, kid){ return '#/kurs/' + encodeURIComponent(fid) + '/' + encodeURIComponent(jid) + (kid ? '/-/' + encodeURIComponent(kid) : ''); }
+function kursIn(r, kid){ return kid ? findIn(kurseOf(r), kid) || null : null; }
+function jgKurse(j){ var out = [], seen = {}; (j.reihen || []).forEach(function(r){ kurseOf(r).forEach(function(k){ if(!seen[k.id]){ seen[k.id] = 1; out.push(k); } }); }); return out; }
+function kursName(j, kid){ var k = kid && findIn(jgKurse(j), kid); return k ? k.name : j.name; }
+function kursTitel(f, j, kid){ return f.name + ' ' + kursName(j, kid); }
+function reiheFuerSuS(r, k){ return (r.vorhaben || []).some(function(v){ return sichtbarSuS(v, k); }); }
+function jgFuerSuS(j, kid){ return (j.reihen || []).some(function(r){ return reiheFuerSuS(r, kursIn(r, kid)); }); }
+/* Start auf SuS-Geräten: zuletzt geöffneter eigener Kurs */
+function startKursRoute(){
+  var l = gueltigeKurse(); if(!l.length) return null;
+  var last = kursAusRoute(loadJSON(KURS_KEY)), x = l.filter(function(y){ return gleicherKurs(y, last); })[0] || l[l.length - 1];
+  return kursJgHash(x.f, x.j, x.k);
+}
+/* Umschalter zwischen den eigenen Kursen (nur bei 2 Kursen) */
+function kursWechsler(f, j){
+  var l = susModus() ? gueltigeKurse() : []; if(l.length < 2) return '';
+  return '<div class="kursbar" role="group" aria-label="Meine Kurse">' + l.map(function(x){
+    var d = kursDaten(x), on = x.f === f.id && x.j === j.id;
+    return '<a class="kchip' + (on ? ' on' : '') + '" href="' + kursJgHash(x.f, x.j, x.k) + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(kursTitel(d.f, d.j, x.k)) + '</a>';
+  }).join('') + '</div>';
+}
+/* Kurs-Seite: alle Reihen des Jahrgangs mit für SuS Sichtbarem – aktuelle Reihe oben */
+function renderKursJahrgang(f, j, kid){
+  var titel = kursTitel(f, j, kid); document.title = titel;
+  var reihen = (j.reihen || []).filter(function(r){ return reiheFuerSuS(r, kursIn(r, kid)); }), akt = null;
+  reihen.forEach(function(r){ if(heuteMarke(r, kursIn(r, kid))) akt = r; });
+  if(!akt) akt = reihen[reihen.length - 1];
+  var rest = reihen.filter(function(r){ return r !== akt; }).reverse();
+  function karte(r){
+    var k = kursIn(r, kid), n = (r.vorhaben || []).filter(function(v){ return sichtbarSuS(v, k); }).length, a = r === akt;
+    return '<a class="reihe-card' + (a ? ' aktuell' : '') + '" data-kr="' + esc(r.id) + '" href="#' + kursUrl(f, j, r, k).split('#')[1] + '"><span class="reihe-nr">' + ((j.reihen || []).indexOf(r) + 1) + '</span>'
+      + '<span><b>' + esc(r.titel) + (a ? '<span class="akt-badge">aktuell</span>' : '') + '</b><small>' + n + ' Unterrichtsvorhaben</small></span><span class="go">' + ico('next') + '</span></a>';
+  }
+  var html = '<div class="acc-' + esc(f.farbe || 'blau') + '">' + kursWechsler(f, j)
+    + '<div class="page-head"><h1>' + esc(f.name) + '</h1><span class="pill" data-kurs-pill>' + esc(titel) + '</span></div>';
+  if(!reihen.length) html += '<div class="empty-state">Hier gibt es noch nichts zu sehen.</div>';
+  else html += '<div class="reihen">' + karte(akt) + '</div>' + (rest.length ? '<h2 class="kurs-sub">Weitere Reihen</h2><div class="reihen">' + rest.map(karte).join('') + '</div>' : '');
+  if(susModus()) html += '<p class="kurs-foot"><a class="linkbtn" href="#/kurse" data-meine-kurse>Meine Kurse</a></p>';
+  return html + '</div>';
+}
+/* Rückweg aus der Reihe zur Kurs-Seite */
+function kursZurueck(f, j, k){
+  return '<nav class="crumbs kurs-zurueck" aria-label="Pfad"><a href="' + kursJgHash(f.id, j.id, k ? k.id : '') + '">‹ ' + esc(kursTitel(f, j, k ? k.id : '')) + '</a></nav>';
+}
+/* Meine Kurse: gewählte Kurse (entfernen) + Kurs wählen (nur Fach/Jahrgang mit Sichtbarem, keine Inhalte) */
+function renderMeineKurse(){
+  document.title = 'Meine Kurse';
+  var l = gueltigeKurse();
+  var html = '<div class="page-head"><h1 data-kurs-pill>Meine Kurse</h1></div>';
+  if(l.length) html += '<div class="reihen">' + l.map(function(x, i){
+    var d = kursDaten(x);
+    return '<div class="mk acc-' + esc(d.f.farbe || 'blau') + '"><a class="reihe-card" href="' + kursJgHash(x.f, x.j, x.k) + '"><span class="fach-icon">' + ico(fachIcon(d.f)) + '</span>'
+      + '<span><b>' + esc(kursTitel(d.f, d.j, x.k)) + '</b></span><span class="go">' + ico('next') + '</span></a>'
+      + '<button class="iconbtn" data-act="kurs-weg" data-i="' + i + '" aria-label="' + esc(kursTitel(d.f, d.j, x.k)) + ' entfernen" title="Entfernen">' + ico('close') + '</button></div>';
+  }).join('') + '</div>';
+  if(l.length >= MAX_KURSE) return html + '<p class="muted" style="margin-top:1rem">Höchstens ' + MAX_KURSE + ' Kurse. Zum Wechseln erst einen entfernen.</p>';
+  var faecher = '';
+  (data.faecher || []).forEach(function(f){
+    if(f.extern) return;
+    var jgs = (f.jahrgaenge || []).slice().sort(function(a, b){ return jgOrder(a.name) - jgOrder(b.name); }), tiles = '';
+    jgs.forEach(function(j){
+      var opts = jgKurse(j).map(function(k){ return [k.id, k.name]; });
+      if(!opts.length) opts = [['', j.name]];
+      opts.forEach(function(o){
+        if(l.some(function(x){ return x.f === f.id && x.j === j.id; }) || !jgFuerSuS(j, o[0])) return;
+        tiles += '<a class="jg" href="' + kursJgHash(f.id, j.id, o[0]) + '" aria-label="' + esc(f.name + ', ' + o[1]) + '">' + esc(o[1]) + '</a>';
+      });
+    });
+    if(tiles) faecher += '<article class="fach acc-' + esc(f.farbe || 'blau') + '"><div class="fach-head"><span class="fach-icon">' + ico(fachIcon(f)) + '</span><h2>' + esc(f.name) + '</h2></div><div class="jgs">' + tiles + '</div></article>';
+  });
+  html += '<h2 class="kurs-sub">' + (l.length ? 'Zweiten Kurs hinzufügen' : 'Wähle deinen Kurs') + '</h2>';
+  return html + (faecher ? '<div class="faecher kurs-wahl">' + faecher + '</div>' : '<p class="muted">Noch nichts freigeschaltet.</p>');
+}
 function kursUrl(f, j, r, k){ return location.href.split('#')[0] + '#/kurs/' + encodeURIComponent(f.id) + '/' + encodeURIComponent(j.id) + '/' + encodeURIComponent(r.id) + (k ? '/' + encodeURIComponent(k.id) : ''); }
 function shareReihe(f, j, r, k){
-  var url = kursUrl(f, j, r, k), ks = kurseOf(r);
+  var url = kursUrl(f, j, r, k);
+  teilenDialog({ titel:'„' + r.titel + '“ mit ' + (k ? k.name : 'dem Kurs') + ' teilen', url:url, name:r.titel + (k ? ' ' + k.name : ''), shareTitel:r.titel + (k ? ' (' + k.name + ')' : '') });
+}
+/* Ganzer Kurs (alle Reihen des Jahrgangs): Startseite der SuS – mit Parallelkursen pro Kurs ein eigener Link */
+function shareJahrgang(f, j, kid){
+  var ks = jgKurse(j), url = location.href.split('#')[0] + kursJgHash(f.id, j.id, kid), name = kursTitel(f, j, kid);
+  var wahl = ks.length ? '<div class="kursbar" role="group" aria-label="Kurs">' + [{ id:'', name:'Standard' }].concat(ks).map(function(k){
+    return '<button type="button" class="kchip' + (k.id === (kid || '') ? ' on' : '') + '" data-x="k" data-kid="' + esc(k.id) + '">' + esc(k.name) + '</button>'; }).join('') + '</div>' : '';
+  teilenDialog({ titel:name + ' teilen', url:url, name:name, shareTitel:name, vor:wahl, hinweis:'Alle Reihen von ' + name + '. Die App öffnet danach immer diesen Kurs.',
+    x:function(x){ if(x.dataset.x === 'k'){ $('#sheet').close(); setTimeout(function(){ shareJahrgang(f, j, x.dataset.kid); }, 50); } } });
+}
+function teilenDialog(o){
+  var url = o.url;
   loadQr().then(function(qrcode){
     var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
     var svg = qr.createSvgTag({ cellSize:4, margin:2, scalable:true }), gif = qr.createDataURL(10, 4);
-    var qrFile = new File([Uint8Array.from(atob(gif.split(',')[1]), function(ch){ return ch.charCodeAt(0); })], 'QR ' + safeName(r.titel + (k ? ' ' + k.name : '')) + '.gif', { type:'image/gif' });
-    return openForm({ title:'„' + r.titel + '“ mit ' + (k ? k.name : 'dem Kurs') + ' teilen', submit:'Fertig', noFocus:true, fields:[{ type:'html', html:
-      '<div class="qr-box">' + svg + '</div><div class="linkbox">' + esc(url) + '</div>'
+    var qrFile = new File([Uint8Array.from(atob(gif.split(',')[1]), function(ch){ return ch.charCodeAt(0); })], 'QR ' + safeName(o.name) + '.gif', { type:'image/gif' });
+    return openForm({ title:o.titel, submit:'Fertig', noFocus:true, fields:[{ type:'html', html:
+      (o.vor || '') + '<div class="qr-box">' + svg + '</div><div class="linkbox">' + esc(url) + '</div>'
+      + (o.hinweis ? '<p class="hint" style="margin:-.3rem 0 .8rem">' + esc(o.hinweis) + '</p>' : '')
       + '<div class="btnline" style="margin:0"><button type="button" class="btn" data-x="copy">' + ico('link') + 'Link kopieren</button>'
       + (navigator.share ? '<button type="button" class="btn" data-x="share">' + ico('share') + 'Teilen</button>' : '')
       + (qrFile && teilenStattLaden(qrFile) ? '<button type="button" class="btn" data-x="qrshare">' + ico('share') + 'QR-Code teilen</button>'
@@ -3363,9 +3515,10 @@ function shareReihe(f, j, r, k){
         form.addEventListener('click', function(e){
           var x = e.target.closest('[data-x]'); if(!x) return;
           if(x.dataset.x === 'copy'){ (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function(){ toast('Link kopiert.'); }, function(){ prompt('Link kopieren:', url); }); }
-          if(x.dataset.x === 'qrshare'){ navigator.share({ files:[qrFile], title:'QR-Code ' + r.titel }).catch(function(){}); }
-          if(x.dataset.x === 'share'){ navigator.share({ title:r.titel + (k ? ' (' + k.name + ')' : ''), url:url }).catch(function(){}); }
+          if(x.dataset.x === 'qrshare'){ navigator.share({ files:[qrFile], title:'QR-Code ' + o.name }).catch(function(){}); }
+          if(x.dataset.x === 'share'){ navigator.share({ title:o.shareTitel, url:url }).catch(function(){}); }
           if(x.dataset.x === 'open'){ $('#sheet').close(); location.hash = url.split('#')[1]; }
+          if(o.x) o.x(x);
         });
       } });
   }).catch(function(){ alert('Der QR-Code konnte nicht erzeugt werden.'); });
@@ -4325,7 +4478,7 @@ function exportReiheSuS(f, j, r, k){
    ===================================================================== */
 $('#reload').innerHTML = ico('refresh');
 $('#search-btn').innerHTML = ico('search');
-$('#kurs-exit').addEventListener('click', function(){ location.hash = location.hash.split('?')[0].replace(/^#\/kurs\//, '#/f/'); });
+$('#kurs-exit').addEventListener('click', function(){ location.hash = location.hash.split('?')[0].replace(/^#\/kurs\//, '#/f/').replace(/\/-(\/.*)?$/, ''); });
 $('#settings-link').innerHTML = ico('gear') + 'Einstellungen';
 $('#edit-toggle').addEventListener('click', function(){
   if(editing){ editing = false; lkAuf = {}; render(); return; }
@@ -4355,9 +4508,7 @@ document.addEventListener('toggle', function(e){
 window.addEventListener('hashchange', function(){ if(viewerState) closeViewer(); render(); window.scrollTo(0, 0); });
 
 function boot(){
-  var teacher = canEdit();
-  if(/^#\/kurs\//.test(location.hash)){ if(!teacher) saveJSON(KURS_KEY, location.hash.split('?')[0]); }
-  else if(!location.hash && !teacher){ var k = loadJSON(KURS_KEY); if(k) history.replaceState(null, '', k); }
+  /* SuS-Geräte: Kurs merken bzw. Start auf den eigenen Kurs lenken – erledigt render() (braucht die Daten) */
   zugang = undefined; render();
   loadZugang(false).then(function(z){
     if(!z){ render(); return; }
